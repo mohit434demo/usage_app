@@ -3,6 +3,7 @@ import { TopBar } from './layout/TopBar';
 import { useNav } from './layout/NavContext';
 import { AskPage } from '@/pages/AskPage';
 import { CatalogPage } from '@/pages/CatalogPage';
+import { ConnectionsPage } from '@/pages/ConnectionsPage';
 import { DuplicationPage } from '@/pages/DuplicationPage';
 import { InactiveReportsPage } from '@/pages/InactiveReportsPage';
 import { OverviewPage } from '@/pages/OverviewPage';
@@ -27,6 +28,8 @@ export function AppShell() {
         return <CatalogPage />;
       case 'duplication':
         return <DuplicationPage />;
+      case 'connections':
+        return role === 'Viewer' ? <OverviewPage /> : <ConnectionsPage />;
       case 'request':
         return role === 'Viewer' ? <OverviewPage /> : <RequestAssistantPage />;
       case 'ask':

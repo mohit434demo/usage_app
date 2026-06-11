@@ -45,6 +45,11 @@ const I = {
       <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h8M8 14h5M21 12a9 9 0 01-13 8.1L3 21l1-4.5A9 9 0 1121 12z" />
     </svg>
   ),
+  connections: ({ className }: { className?: string }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6.5l4-4a3.5 3.5 0 014.95 4.95l-4 4M10.5 17.5l-4 4a3.5 3.5 0 01-4.95-4.95l4-4M8.5 15.5l7-7" />
+    </svg>
+  ),
 };
 
 export const NAV_ITEMS: NavItem[] = [
@@ -82,6 +87,13 @@ export const NAV_ITEMS: NavItem[] = [
     description: 'Overlap & consolidation',
     roles: ['Admin', 'Developer', 'Viewer'],
     icon: I.duplication,
+  },
+  {
+    id: 'connections',
+    label: 'Connections',
+    description: 'Data-source usage & cleanup',
+    roles: ['Admin', 'Developer'],
+    icon: I.connections,
   },
   {
     id: 'request',

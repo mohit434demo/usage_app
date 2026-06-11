@@ -13,6 +13,7 @@ export type Section =
   | 'inactive'
   | 'catalog'
   | 'duplication'
+  | 'connections'
   | 'request'
   | 'ask';
 

@@ -73,3 +73,76 @@ export interface EstateSummary {
   flaggedForReview: number;
   totalViews90: number;
 }
+
+// ---------------------------------------------------------------------------
+// Connections — the data-source connections that semantic models bind to.
+// ---------------------------------------------------------------------------
+
+export type ConnectionType =
+  | 'Azure SQL Database'
+  | 'SQL Server'
+  | 'Azure Synapse'
+  | 'Dataverse'
+  | 'Snowflake'
+  | 'OData'
+  | 'Web/REST'
+  | 'Azure Data Explorer'
+  | 'Oracle'
+  | 'OneLake'
+  | 'SharePoint'
+  | 'PostgreSQL';
+
+export type CredentialType =
+  | 'OAuth2'
+  | 'Service Principal'
+  | 'Basic'
+  | 'Key'
+  | 'Anonymous';
+
+export interface Connection {
+  id: string;
+  name: string;
+  type: ConnectionType;
+  /** "Cloud" or the name of the on-premises data gateway. */
+  gateway: string;
+  credential: CredentialType;
+  createdBy: string;
+  createdDate: string;
+  /** Semantic models (datasets) bound to this connection that exist in the estate. */
+  datasets: string[];
+}
+
+export type ConnectionStatus = 'Active' | 'Low Usage' | 'Unused';
+export type RemovalLevel = 'Keep' | 'Review' | 'Remove';
+
+/** Computed usage profile for a single connection. */
+export interface ConnectionUsage {
+  connection: Connection;
+  /** Datasets bound to the connection. */
+  datasets: string[];
+  reportCount: number;
+  activeReports: number;
+  inactiveReports: number;
+  totalViews90: number;
+  views30: number;
+  /** ISO date of the most recent report access flowing through this connection. */
+  lastUsed: string | null;
+  lastUsedBy: string | null;
+  lastUsedReport: string | null;
+  /** Distinct report owners that consume this connection. */
+  consumers: string[];
+  status: ConnectionStatus;
+  /** Aggregated weekly usage across all reports that use this connection. */
+  trend: UsagePoint[];
+  removal: { level: RemovalLevel; reason: string };
+}
+
+export interface ConnectionSummary {
+  total: number;
+  active: number;
+  lowUsage: number;
+  unused: number;
+  orphaned: number;
+  reviewable: number;
+  removable: number;
+}
