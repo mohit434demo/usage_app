@@ -1,0 +1,75 @@
+// Domain types for the Report Optimizer app.
+// All data is scoped to a single Fabric workspace: "Amol_dev".
+
+export const WORKSPACE_NAME = 'Amol_dev';
+
+export type ReportStatus = 'Active' | 'Low Usage' | 'Inactive';
+
+export type Department =
+  | 'Finance'
+  | 'Sales'
+  | 'Marketing'
+  | 'Operations'
+  | 'HR'
+  | 'Supply Chain'
+  | 'Executive';
+
+export type ItemType = 'Report' | 'Dashboard';
+
+export type GovernanceState = 'none' | 'flagged' | 'marked-for-deletion';
+
+export interface UsagePoint {
+  /** ISO date (start of the week bucket). */
+  date: string;
+  views: number;
+}
+
+export interface Report {
+  id: string;
+  name: string;
+  workspace: typeof WORKSPACE_NAME;
+  type: ItemType;
+  department: Department;
+  domain: string;
+  owner: string;
+  ownerEmail: string;
+  /** Semantic model / dataset backing the report. */
+  dataset: string;
+  tags: string[];
+  columns: string[];
+  measures: string[];
+  createdDate: string;
+  lastAccessed: string;
+  /** Views in the trailing 30 / 60 / 90 day windows. */
+  views30: number;
+  views60: number;
+  views90: number;
+  totalViews: number;
+  /** Distinct days the report was opened in the last 90 days. */
+  accessFrequency: number;
+  /** Weekly view counts over the trailing ~12 weeks. */
+  trend: UsagePoint[];
+}
+
+export type TrendDirection = 'up' | 'down' | 'flat';
+
+/** A pair of reports with a computed overlap score. */
+export interface DuplicationPair {
+  a: Report;
+  b: Report;
+  similarity: number;
+  sharedColumns: string[];
+  sharedMeasures: string[];
+}
+
+export interface EstateSummary {
+  total: number;
+  active: number;
+  lowUsage: number;
+  inactive: number;
+  pctInactive: number;
+  duplicationRatio: number;
+  trendingUp: number;
+  flaggedForReview: number;
+  totalViews90: number;
+}
