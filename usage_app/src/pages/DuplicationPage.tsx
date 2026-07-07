@@ -6,17 +6,28 @@ import { Card, Pill, SectionHeading } from '@/components/ui/primitives';
 import {
   duplicationPairs,
   redundantReportCount,
+  sharedFields,
   similarity,
 } from '@/data/analytics';
 import { type Report } from '@/data/types';
 import { useAppState } from '@/state/AppState';
 
-function simColor(v: number): string {
-  if (v >= 0.8) return 'bg-rose-500';
-  if (v >= 0.65) return 'bg-orange-400';
-  if (v >= 0.5) return 'bg-amber-300';
-  if (v >= 0.3) return 'bg-blue-200';
-  return 'bg-gray-100';
+/** Cell background + readable text color for a given overlap value. */
+function cellStyle(v: number): { bg: string; text: string } {
+  if (v >= 0.8) return { bg: 'bg-rose-500', text: 'text-white' };
+  if (v >= 0.65) return { bg: 'bg-orange-400', text: 'text-white' };
+  if (v >= 0.5) return { bg: 'bg-amber-300', text: 'text-amber-900' };
+  if (v >= 0.3) return { bg: 'bg-blue-100', text: 'text-blue-800' };
+  if (v > 0) return { bg: 'bg-gray-50', text: 'text-gray-400' };
+  return { bg: 'bg-gray-50', text: 'text-gray-300' };
+}
+
+function overlapLabel(v: number): string {
+  if (v >= 0.8) return 'Near-duplicate';
+  if (v >= 0.65) return 'Heavy overlap';
+  if (v >= 0.5) return 'Moderate overlap';
+  if (v >= 0.3) return 'Light overlap';
+  return 'Minimal overlap';
 }
 
 export function DuplicationPage() {
@@ -76,49 +87,7 @@ export function DuplicationPage() {
       </div>
 
       {matrixReports.length > 1 && (
-        <Card className="p-5">
-          <SectionHeading
-            title="Similarity matrix"
-            subtitle="Overlap across the most-redundant reports (columns + measures)"
-          />
-          <div className="overflow-x-auto">
-            <table className="border-separate border-spacing-0.5">
-              <tbody>
-                {matrixReports.map((rowR, i) => (
-                  <tr key={rowR.id}>
-                    <td className="pr-3 text-right text-xs text-gray-500 whitespace-nowrap">
-                      {rowR.name}
-                    </td>
-                    {matrixReports.map((colR, j) => {
-                      const v = i === j ? 1 : similarity(rowR, colR);
-                      return (
-                        <td key={colR.id}>
-                          <div
-                            title={`${rowR.name} ↔ ${colR.name}: ${Math.round(v * 100)}%`}
-                            className={`flex h-9 w-9 items-center justify-center rounded text-[10px] font-medium text-gray-700 ${
-                              i === j ? 'bg-gray-200' : simColor(v)
-                            }`}
-                          >
-                            {i === j ? '–' : Math.round(v * 100)}
-                          </div>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="mt-3 flex items-center gap-2 text-xs text-gray-400">
-            <span>Lower</span>
-            <span className="h-3 w-6 rounded bg-gray-100" />
-            <span className="h-3 w-6 rounded bg-blue-200" />
-            <span className="h-3 w-6 rounded bg-amber-300" />
-            <span className="h-3 w-6 rounded bg-orange-400" />
-            <span className="h-3 w-6 rounded bg-rose-500" />
-            <span>Higher overlap</span>
-          </div>
-        </Card>
+        <SimilarityMatrix reports={matrixReports} onOpen={setActive} />
       )}
 
       <Card>
@@ -195,6 +164,202 @@ export function DuplicationPage() {
 
       <ReportDetailDrawer report={active} onClose={() => setActive(null)} />
     </div>
+  );
+}
+
+function SimilarityMatrix({
+  reports,
+  onOpen,
+}: {
+  reports: Report[];
+  onOpen: (r: Report) => void;
+}) {
+  // Default the inspector to the strongest off-diagonal pair (row 0, col 1),
+  // since `reports` is ordered by descending overlap.
+  const [sel, setSel] = useState<{ i: number; j: number }>({ i: 0, j: 1 });
+
+  const rowR = reports[sel.i];
+  const colR = reports[sel.j];
+  const isSelfPair = sel.i === sel.j;
+  const selValue = isSelfPair ? 1 : similarity(rowR, colR);
+  const { sharedColumns, sharedMeasures } = isSelfPair
+    ? { sharedColumns: [], sharedMeasures: [] }
+    : sharedFields(rowR, colR);
+
+  const legend: { v: number; label: string }[] = [
+    { v: 0.85, label: 'Near-duplicate (80%+)' },
+    { v: 0.7, label: 'Heavy (65–79%)' },
+    { v: 0.55, label: 'Moderate (50–64%)' },
+    { v: 0.4, label: 'Light (30–49%)' },
+    { v: 0.1, label: 'Minimal (<30%)' },
+  ];
+
+  return (
+    <Card className="p-5">
+      <SectionHeading
+        title="Similarity matrix"
+        subtitle="Overlap across the most-redundant reports. Click any cell to see exactly which columns and measures they share."
+      />
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        {/* Heatmap with numbered axes */}
+        <div className="overflow-x-auto">
+          <table className="border-separate border-spacing-1">
+            <thead>
+              <tr>
+                <th className="w-56" />
+                {reports.map((r, j) => (
+                  <th key={r.id} className="p-0 align-bottom">
+                    <div
+                      className="mx-auto flex h-6 w-9 items-center justify-center rounded-md bg-gray-100 text-[11px] font-semibold text-gray-500"
+                      title={r.name}
+                    >
+                      {j + 1}
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {reports.map((row, i) => (
+                <tr key={row.id}>
+                  <td className="py-0 pr-3">
+                    <div className="flex items-center justify-end gap-2 whitespace-nowrap text-xs">
+                      <span className="font-medium text-gray-700">{row.name}</span>
+                      <span className="flex h-5 w-5 flex-none items-center justify-center rounded bg-gray-100 text-[10px] font-semibold text-gray-500">
+                        {i + 1}
+                      </span>
+                    </div>
+                  </td>
+                  {reports.map((col, j) => {
+                    const v = i === j ? 1 : similarity(row, col);
+                    const isSel = sel.i === i && sel.j === j;
+                    if (i === j) {
+                      return (
+                        <td key={col.id} className="p-0">
+                          <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-md bg-gray-900/[0.04] text-xs font-medium text-gray-300">
+                            ·
+                          </div>
+                        </td>
+                      );
+                    }
+                    const { bg, text } = cellStyle(v);
+                    return (
+                      <td key={col.id} className="p-0">
+                        <button
+                          type="button"
+                          onClick={() => setSel({ i, j })}
+                          title={`${row.name} ↔ ${col.name}: ${Math.round(v * 100)}%`}
+                          className={`mx-auto flex h-9 w-9 items-center justify-center rounded-md text-xs font-semibold tabular-nums transition ${bg} ${text} ${
+                            isSel
+                              ? 'ring-2 ring-gray-900 ring-offset-1'
+                              : 'hover:ring-2 hover:ring-gray-300'
+                          }`}
+                        >
+                          {Math.round(v * 100)}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+            {legend.map((l) => (
+              <span key={l.label} className="inline-flex items-center gap-1.5">
+                <span className={`h-3 w-3 rounded ${cellStyle(l.v).bg}`} />
+                {l.label}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Persistent inspector — the insight without hovering */}
+        <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
+          {isSelfPair ? (
+            <p className="text-sm text-gray-500">
+              Select a cell to inspect a report pair.
+            </p>
+          ) : (
+            <div className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium uppercase tracking-wide text-gray-400">
+                    Selected pair
+                  </span>
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-sm font-semibold ${cellStyle(selValue).bg} ${cellStyle(selValue).text}`}
+                  >
+                    {Math.round(selValue * 100)}%
+                  </span>
+                </div>
+                <p className="mt-1 text-xs font-medium text-gray-500">
+                  {overlapLabel(selValue)}
+                </p>
+              </div>
+
+              <div className="space-y-1.5 text-sm">
+                <button
+                  onClick={() => onOpen(rowR)}
+                  className="flex items-center gap-2 text-left font-medium text-gray-900 hover:text-blue-700 hover:underline"
+                >
+                  <span className="flex h-5 w-5 flex-none items-center justify-center rounded bg-gray-200 text-[10px] font-semibold text-gray-600">
+                    {sel.i + 1}
+                  </span>
+                  {rowR.name}
+                </button>
+                <button
+                  onClick={() => onOpen(colR)}
+                  className="flex items-center gap-2 text-left font-medium text-gray-900 hover:text-blue-700 hover:underline"
+                >
+                  <span className="flex h-5 w-5 flex-none items-center justify-center rounded bg-gray-200 text-[10px] font-semibold text-gray-600">
+                    {sel.j + 1}
+                  </span>
+                  {colR.name}
+                </button>
+              </div>
+
+              <div>
+                <p className="mb-1 text-xs text-gray-400">
+                  Shared columns ({sharedColumns.length})
+                </p>
+                {sharedColumns.length ? (
+                  <div className="flex flex-wrap gap-1">
+                    {sharedColumns.map((c) => (
+                      <Pill key={c} tone="blue">{c}</Pill>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-gray-400">None</p>
+                )}
+              </div>
+
+              <div>
+                <p className="mb-1 text-xs text-gray-400">
+                  Shared measures ({sharedMeasures.length})
+                </p>
+                {sharedMeasures.length ? (
+                  <div className="flex flex-wrap gap-1">
+                    {sharedMeasures.map((m) => (
+                      <Pill key={m} tone="violet">{m}</Pill>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-gray-400">None</p>
+                )}
+              </div>
+
+              <RecommendationBadge
+                similarity={selValue}
+                sameDataset={rowR.dataset === colR.dataset}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+    </Card>
   );
 }
 
