@@ -1,7 +1,7 @@
 import { type Connection } from './types';
 
 // ---------------------------------------------------------------------------
-// Connections in the Amol_dev workspace.
+// Connections in the demo workspace.
 //
 // Each connection is a data-source binding that one or more semantic models
 // (datasets) use. `datasets` lists the semantic models served by the

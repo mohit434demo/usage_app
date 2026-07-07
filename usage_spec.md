@@ -3,21 +3,23 @@
 ## Overview
 
 Report Optimizer is a Fabric app that gives BI teams **visibility, optimization,
-and governance** over their Power BI estate within the **`Amol_dev` workspace**.
+and governance** over their Power BI estate within a **single Fabric workspace**.
 As the number of reports and dashboards in this workspace grows, it becomes hard
 to know what exists, what's actually being used, and what's been rebuilt over and
 over. This app answers those questions in one place.
 
-> **Scope:** This app is scoped exclusively to the **`Amol_dev`** Fabric
-> workspace. All inventory, usage signals, duplication analysis, and governance
-> actions apply only to reports, dashboards, and semantic models that live in
-> `Amol_dev`. No other workspaces are tracked or affected.
+> **Scope:** This app is scoped to a **single Fabric workspace**. All inventory,
+> usage signals, duplication analysis, and governance actions apply only to the
+> reports, dashboards, and semantic models that live in that workspace. No other
+> workspaces are tracked or affected.
+>
+> **Note:** The app currently runs on **sample data** for demonstration purposes.
 
-It tracks how every report in `Amol_dev` is used, flags the ones nobody opens
+It tracks how every report in the workspace is used, flags the ones nobody opens
 anymore, keeps a searchable catalog of what already exists in the workspace,
 spots duplication across those reports, and helps developers reuse existing
 assets instead of rebuilding from scratch. The goal is a leaner, better-governed
-`Amol_dev` workspace and a faster path from request to delivery.
+workspace and a faster path from request to delivery.
 
 The app combines at-a-glance governance dashboards, drill-down usage exploration,
 bulk cleanup actions, a duplication-detection view, a developer "request
@@ -40,7 +42,7 @@ Viewers get read-only insight into usage and trends.
 ## What the App Does
 
 ### 1. Home / Overview (landing screen)
-The first thing users see — a health snapshot of the entire `Amol_dev` report
+The first thing users see — a health snapshot of the entire workspace report
 estate.
 
 - Headline KPI cards: **Total Reports**, **% Inactive**, **Duplication Ratio**,
@@ -55,7 +57,7 @@ A working screen for understanding *how* reports are used.
 - Report-level usage: **views, access frequency, and active vs. inactive** status.
 - **Usage trend over time** so users can see what's gaining or losing traction.
 - Filters/slicers for **department** and **time window**
-  (last 30 / 60 / 90 days), within the `Amol_dev` workspace.
+  (last 30 / 60 / 90 days), within the workspace.
 - Drill from a usage chart down to a single report's access history.
 
 ✅ Outcome: identify unused or low-value reports for cleanup.
@@ -68,7 +70,7 @@ A focused cleanup workspace.
 - For each report: **last accessed date** and **owner metadata**.
 - **Bulk actions** — select many reports at once to **flag for review** or
   **mark for deletion**.
-- Built to handle the full set of reports in `Amol_dev` without losing the user
+- Built to handle the full set of reports in the workspace without losing the user
   in the volume.
 
 ✅ Outcome: reduce clutter across the report estate.
@@ -76,7 +78,7 @@ A focused cleanup workspace.
 ### 4. Report Catalog
 A centralized, searchable index of everything that exists.
 
-- A complete inventory of **all dashboards and reports in `Amol_dev`** and their
+- A complete inventory of **all dashboards and reports in the workspace** and their
   associated **datasets / semantic models**.
 - Metadata for each report: **columns used, measures / calculations**, and
   **business-domain tags**.
@@ -119,7 +121,7 @@ most:
 - "What are the top 5 redundant dashboards by column overlap?"
 - "What can I build on Report X to add 3 more KPIs?"
 - "Which departments own the most inactive reports?"
-- "How many dashboards do we have in Amol_dev, and how many are duplicates?"
+- "How many dashboards do we have in the workspace, and how many are duplicates?"
 
 ## Key Metrics Available Throughout
 
@@ -139,7 +141,7 @@ most:
 
 - **Global filters** for department and time window apply across screens, so a
   user can narrow to a slice (e.g., "Finance reports, last 90 days") within
-  `Amol_dev` and have every view update.
+  the workspace and have every view update.
 - **Drill paths** let users go from a governance KPI → a usage chart → a report's
   detail → its catalog entry and duplication matches without losing context.
 - **From insight to action** — a report spotted as inactive or redundant can be
@@ -168,13 +170,14 @@ most:
 
 ## Data It Draws On
 
-The app reflects the Power BI contents of the **`Amol_dev`** workspace: every
+The app reflects the Power BI contents of a **single Fabric workspace**: every
 report and dashboard in that workspace, its associated datasets and semantic
 models, the columns and measures each one uses, owner and business-domain
 metadata, and the usage signals (views, access frequency, last-accessed dates)
 that power activity classification and trend analysis. Every number and list in
-the app traces back to this `Amol_dev` inventory, so insights stay consistent no
-matter which screen the user is on.
+the app traces back to this workspace inventory, so insights stay consistent no
+matter which screen the user is on. (The app currently uses **sample data** for
+demonstration.)
 
 ## Success Criteria
 

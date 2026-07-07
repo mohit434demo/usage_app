@@ -1,7 +1,7 @@
 // Domain types for the Report Optimizer app.
-// All data is scoped to a single Fabric workspace: "Amol_dev".
+// All data is sample data scoped to a single demo Fabric workspace.
 
-export const WORKSPACE_NAME = 'Amol_dev';
+export const WORKSPACE_NAME = 'Demo';
 
 export type ReportStatus = 'Active' | 'Low Usage' | 'Inactive';
 

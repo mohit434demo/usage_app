@@ -59,7 +59,7 @@ export function OverviewPage() {
         <KPICard
           label="Total Reports"
           value={summary.total.toLocaleString()}
-          sub="In Amol_dev"
+          sub={`In ${WORKSPACE_NAME}`}
           tone="blue"
         />
         <KPICard
