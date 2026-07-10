@@ -11,6 +11,7 @@ services:
     allowedRedirectUris:
       - http://localhost:5173
       - https://quick-spark-ea052abd19-westcentralus.webapp.msit.fabricapps.net
+      - https://broad-brook-7c9312faaa-northcentralus.webapp.fabricapps.net
   data:
     enabled: true
     dialect: mssql
