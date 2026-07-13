@@ -1,3 +1,13 @@
-export type BlankAppSchema = {};
+import type { Connection } from './Connection.js';
+import type { GovernanceAction } from './GovernanceAction.js';
+import type { Report } from './Report.js';
 
-export const schema = [];
+/**
+ * Binds entity names to their classes so `RayfinClient` can expose typed
+ * GraphQL proxies at `client.data.<Entity>`.
+ */
+export type AppSchema = {
+  Report: Report;
+  Connection: Connection;
+  GovernanceAction: GovernanceAction;
+};

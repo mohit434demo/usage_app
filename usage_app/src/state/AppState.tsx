@@ -9,31 +9,45 @@ import {
 } from 'react';
 
 import { DEFAULT_INACTIVITY_DAYS } from '@/data/analytics';
-import { REPORTS } from '@/data/sampleData';
-import { type Department, type GovernanceState, type Report } from '@/data/types';
+import {
+  type Connection,
+  type Department,
+  type GovernanceState,
+  type Report,
+} from '@/data/types';
+import { useAuth } from '@/hooks/AuthContext';
+import {
+  applyGovernance,
+  loadConnections,
+  loadGovernance,
+  loadReports,
+  seedEstateIfEmpty,
+} from '@/services/estate';
 
 export type Role = 'Admin' | 'Developer' | 'Viewer';
 export type TimeWindow = 30 | 60 | 90;
 
-const STORAGE_KEY = 'report-optimizer-actions';
+/** Lifecycle of the estate load — `seeding` is the one-time first-run import. */
+export type EstateStatus = 'loading' | 'seeding' | 'ready' | 'error';
 
-interface PersistedActions {
-  flagged: string[];
-  markedForDeletion: string[];
-}
-
-function loadActions(): PersistedActions {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as PersistedActions;
-  } catch {
-    /* ignore */
+function governanceToSets(
+  governance: Map<string, GovernanceState>
+): { flagged: Set<string>; markedForDeletion: Set<string> } {
+  const flagged = new Set<string>();
+  const markedForDeletion = new Set<string>();
+  for (const [reportId, state] of governance) {
+    if (state === 'flagged') flagged.add(reportId);
+    else if (state === 'marked-for-deletion') markedForDeletion.add(reportId);
   }
-  return { flagged: [], markedForDeletion: [] };
+  return { flagged, markedForDeletion };
 }
 
 interface AppStateValue {
   reports: Report[];
+  connections: Connection[];
+  status: EstateStatus;
+  error: string | null;
+  reload: () => void;
   role: Role;
   setRole: (r: Role) => void;
   department: Department | 'All';
@@ -54,6 +68,9 @@ interface AppStateValue {
 const AppStateContext = createContext<AppStateValue | undefined>(undefined);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const updatedBy = user?.email ?? user?.name ?? 'unknown';
+
   const [role, setRole] = useState<Role>('Admin');
   const [department, setDepartment] = useState<Department | 'All'>('All');
   const [timeWindow, setTimeWindow] = useState<TimeWindow>(90);
@@ -61,28 +78,66 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     DEFAULT_INACTIVITY_DAYS
   );
 
-  const initial = loadActions();
-  const [flagged, setFlagged] = useState<Set<string>>(
-    new Set(initial.flagged)
-  );
+  const [reports, setReports] = useState<Report[]>([]);
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [status, setStatus] = useState<EstateStatus>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [flagged, setFlagged] = useState<Set<string>>(new Set());
   const [markedForDeletion, setMarkedForDeletion] = useState<Set<string>>(
-    new Set(initial.markedForDeletion)
+    new Set()
   );
 
+  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+
+  // Load the estate from the backend, seeding it on first run.
   useEffect(() => {
-    const payload: PersistedActions = {
-      flagged: [...flagged],
-      markedForDeletion: [...markedForDeletion],
-    };
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      /* ignore */
+    let cancelled = false;
+
+    async function load() {
+      setError(null);
+      setStatus('loading');
+      try {
+        let reportList = await loadReports();
+        if (cancelled) return;
+
+        if (reportList.length === 0) {
+          setStatus('seeding');
+          await seedEstateIfEmpty();
+          if (cancelled) return;
+          reportList = await loadReports();
+          if (cancelled) return;
+        }
+
+        const [loadedConnections, governance] = await Promise.all([
+          loadConnections(),
+          loadGovernance(),
+        ]);
+        if (cancelled) return;
+
+        setReports(reportList);
+        setConnections(loadedConnections);
+        const sets = governanceToSets(governance);
+        setFlagged(sets.flagged);
+        setMarkedForDeletion(sets.markedForDeletion);
+        setStatus('ready');
+      } catch (err) {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Failed to load estate.');
+        setStatus('error');
+      }
     }
-  }, [flagged, markedForDeletion]);
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   const setGovernance = useCallback(
     (ids: string[], state: GovernanceState) => {
+      // Optimistic local update.
       setFlagged((prev) => {
         const next = new Set(prev);
         for (const id of ids) {
@@ -99,8 +154,20 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         }
         return next;
       });
+      // Persist server-side; resync from the backend if the write fails.
+      applyGovernance(ids, state, updatedBy).catch(() => {
+        loadGovernance()
+          .then((governance) => {
+            const sets = governanceToSets(governance);
+            setFlagged(sets.flagged);
+            setMarkedForDeletion(sets.markedForDeletion);
+          })
+          .catch(() => {
+            /* leave optimistic state in place */
+          });
+      });
     },
-    []
+    [updatedBy]
   );
 
   const governanceOf = useCallback(
@@ -115,19 +182,23 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const filteredReports = useMemo(
     () =>
       department === 'All'
-        ? REPORTS
-        : REPORTS.filter((r) => r.department === department),
-    [department]
+        ? reports
+        : reports.filter((r) => r.department === department),
+    [department, reports]
   );
 
   const departments = useMemo<(Department | 'All')[]>(() => {
     const set = new Set<Department>();
-    REPORTS.forEach((r) => set.add(r.department));
+    reports.forEach((r) => set.add(r.department));
     return ['All', ...[...set].sort()];
-  }, []);
+  }, [reports]);
 
   const value: AppStateValue = {
-    reports: REPORTS,
+    reports,
+    connections,
+    status,
+    error,
+    reload,
     role,
     setRole,
     department,

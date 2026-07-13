@@ -17,11 +17,9 @@ import {
   connectionSummary,
   removalColor,
 } from '@/data/connectionAnalytics';
-import { CONNECTIONS } from '@/data/connections';
 import {
   type ConnectionUsage,
   type Report,
-  WORKSPACE_NAME,
 } from '@/data/types';
 import { useAppState } from '@/state/AppState';
 
@@ -67,14 +65,14 @@ function RemovalPill({ usage }: { usage: ConnectionUsage }) {
 }
 
 export function ConnectionsPage() {
-  const { reports, inactivityDays } = useAppState();
+  const { reports, connections, inactivityDays } = useAppState();
   const [search, setSearch] = useState('');
   const [removalFilter, setRemovalFilter] = useState<RemovalFilter>('all');
   const [active, setActive] = useState<ConnectionUsage | null>(null);
 
   const usages = useMemo(
-    () => allConnectionUsage(CONNECTIONS, reports, inactivityDays),
-    [reports, inactivityDays]
+    () => allConnectionUsage(connections, reports, inactivityDays),
+    [connections, reports, inactivityDays]
   );
 
   const summary = useMemo(() => connectionSummary(usages), [usages]);
@@ -112,7 +110,7 @@ export function ConnectionsPage() {
       <div>
         <h1 className="text-2xl font-semibold text-gray-900">Connections</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Which data-source connections power the {WORKSPACE_NAME} workspace, who
+          Which data-source connections power the tenant’s reports, who
           uses them, and which are safe to remove.
         </p>
       </div>

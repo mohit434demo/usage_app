@@ -8,12 +8,15 @@ As the number of reports and dashboards in this workspace grows, it becomes hard
 to know what exists, what's actually being used, and what's been rebuilt over and
 over. This app answers those questions in one place.
 
-> **Scope:** This app is scoped to a **single Fabric workspace**. All inventory,
-> usage signals, duplication analysis, and governance actions apply only to the
-> reports, dashboards, and semantic models that live in that workspace. No other
-> workspaces are tracked or affected.
+> **Scope:** This app is scoped to the **entire Fabric tenant — every workspace**.
+> All inventory, usage signals, duplication analysis, and governance actions
+> cover the reports, dashboards, and semantic models across all workspaces in
+> the tenant. It reports on *what is out there* and how it is used.
 >
-> **Note:** The app currently runs on **sample data** for demonstration purposes.
+> **Data:** The estate is stored in a real, persistent **Fabric-managed SQL
+> backend** (via the Rayfin data layer). On first run the app seeds the backend
+> with a representative tenant estate; from then on every screen reads live,
+> persisted data and governance decisions are written back to the backend.
 
 It tracks how every report in the workspace is used, flags the ones nobody opens
 anymore, keeps a searchable catalog of what already exists in the workspace,
@@ -170,14 +173,15 @@ most:
 
 ## Data It Draws On
 
-The app reflects the Power BI contents of a **single Fabric workspace**: every
-report and dashboard in that workspace, its associated datasets and semantic
+The app reflects the Power BI contents of the **entire Fabric tenant** — every
+report and dashboard across all workspaces, its associated datasets and semantic
 models, the columns and measures each one uses, owner and business-domain
 metadata, and the usage signals (views, access frequency, last-accessed dates)
 that power activity classification and trend analysis. Every number and list in
-the app traces back to this workspace inventory, so insights stay consistent no
-matter which screen the user is on. (The app currently uses **sample data** for
-demonstration.)
+the app traces back to this tenant inventory, so insights stay consistent no
+matter which screen the user is on. The estate is stored in a real, persistent
+**Fabric-managed SQL backend** (via the Rayfin data layer) and is populated from
+the live tenant through the Power BI admin APIs (see Build Notes below).
 
 ## Success Criteria
 
@@ -186,3 +190,104 @@ demonstration.)
 - An **increase in reused dashboards** instead of rebuilt ones.
 - A **faster report delivery cycle**, helped by the Request Assistant.
 - **Improved governance visibility** for decision-makers across the estate.
+
+---
+
+## Build Notes — Rayfin + Fabric (read before recreating this app)
+
+These notes capture the concrete issues hit while building this app on the
+Rayfin framework deployed to a Fabric data app, and the resolutions. Following
+them from the start avoids re-hitting the same errors.
+
+### Rayfin data model (entities in `rayfin/data/`)
+
+- **Every `@text()` field MUST set `max`** (e.g. `@text({ max: 200 })`). Omitting
+  `max` produces `NVARCHAR(MAX)` on MSSQL, which makes the DAB metadata provider
+  fail to build the GraphQL schema — the app then returns
+  `GraphQL errors: Internal server error` at runtime after an otherwise
+  successful deploy. This applies to every string column.
+- **`@set(...)` is for fixed enum values only** (stored as `NVARCHAR(n)` + a CHECK
+  constraint, exposed as a GraphQL string — values may contain spaces/hyphens).
+  Do **not** use it for arbitrary/variable strings.
+- **There is no array or JSON column type.** Store variable-length arrays
+  (tags, columns, measures, weekly trend points, dataset lists) as **JSON strings
+  in `@text({ max })`** and parse them in the client mapping layer.
+- **Only the `authenticated` role works on Fabric.** `anonymous` is rejected at
+  deploy/schema-apply time. Annotate every entity with `@authenticated('*')`
+  (estate/governance data is shared across all signed-in users here).
+- **No many-to-many, no `count()` on the fluent client.** Model report↔connection
+  linkage by dataset **name** (no FK), and compute counts with `results.length`.
+- `id` is a UUID PK with a `DEFAULT newid()` — safe to omit on insert.
+
+### Deployment
+
+- Deploy to a specific workspace with `rayfin up --workspace "<name>"`.
+- **Run the full `rayfin up` on first deploy — not just `rayfin up db apply`.**
+  The initial one-shot deploy can apply the schema before the SQL database
+  service is fully ready / before the DAB engine reloads, leaving every query
+  returning `Internal server error`. A subsequent full `rayfin up` re-syncs the
+  runtime settings (which reloads the engine) **after** the tables exist and
+  fixes it. If you see `Internal server error` on first run, re-run `rayfin up`.
+- After schema changes, `rayfin up` (or `rayfin up db apply --force` for
+  destructive changes) applies migrations.
+
+### Auth & seeding (important)
+
+- **Deployed Fabric apps support Microsoft Entra (Fabric SSO) only.** Email/
+  password auth works locally but is **disabled on the deployed backend**, so you
+  cannot authenticate a headless/Node seed script against the live app.
+- **GraphQL *write* mutations (create/update/delete) were unreliable on the
+  Fabric backend** (returned HTTP 200 but with body-level errors, inserting no
+  rows), even though *reads* worked and the same rows insert fine via direct SQL.
+  Therefore: **do not rely on in-app / GraphQL seeding.** Seed the Fabric-managed
+  SQL database **directly** (TDS endpoint + an Entra token for
+  `https://database.windows.net/`), which is deterministic and reliable. The app
+  then reads the seeded data over its working GraphQL read path.
+  - Get the SQL connection string from the Fabric REST API:
+    `GET /v1/workspaces/{wsId}/SQLDatabases` (resource
+    `https://api.fabric.microsoft.com`).
+  - Connect with `System.Data.SqlClient` + `az account get-access-token
+    --resource https://database.windows.net/` and bulk-insert with parameterized
+    commands (see `usage_app/scripts/seed-sql.ps1`).
+- Keep governance actions (flag / mark-for-deletion) tolerant of write failures —
+  update optimistically and resync on error — since write mutations may not
+  persist on Fabric.
+
+### Loading the REAL tenant estate (not sample data)
+
+Populate the estate from the live tenant via the Power BI admin REST APIs
+(token resource `https://analysis.windows.net/powerbi/api`); see
+`usage_app/scripts/ingest-fabric.mjs`:
+
+- **Inventory + owners:** `GET /v1.0/myorg/admin/groups?$expand=reports,dashboards,datasets,users`
+  (paginated) — every workspace with its artifacts.
+- **Columns & measures + datasources:** the **Scanner API** —
+  `POST /admin/workspaces/getInfo?datasetSchema=true&datasetExpressions=true&lineage=true&datasourceDetails=true`,
+  poll `scanStatus/{id}`, then `scanResult/{id}`.
+  - This requires two **tenant admin settings** (Admin portal → Tenant settings →
+    *Admin API settings*): **"Enhance admin APIs responses with detailed
+    metadata"** and **"Enhance admin APIs responses with DAX and mashup
+    expressions."** Without them the scanner returns no columns/measures.
+- **Usage / last-accessed / trend:** `GET /admin/activityevents` per day. Audit
+  history is retained only ~**30 days**, so 60/90-day windows reflect what is
+  retained; reports with no recent views legitimately read as inactive. Handle
+  the retention-boundary `400` per day gracefully (stop and keep what you have).
+- **Dimension mapping:** `workspace`, `dataset`, `owner`, `columns`, `measures`
+  come straight from the tenant. `department` is **not** a Power BI concept —
+  derive it (e.g. keyword-match report/workspace/dataset names into the app's
+  fixed buckets) and put the real dataset name in `domain`. Ensure every value
+  written to a `@set`/CHECK-constrained column is within the allowed set (map +
+  fallback) or the SQL insert will fail.
+
+### Refresh workflow
+
+Re-pull the live estate and re-seed anytime (from `usage_app/`):
+
+```powershell
+$env:PBI_TOKEN=(az account get-access-token --resource https://analysis.windows.net/powerbi/api --query accessToken -o tsv)
+node scripts/ingest-fabric.mjs
+powershell -File scripts/seed-sql.ps1 -JsonPath scripts/real-estate.json
+```
+
+Then reload the app in the Fabric portal.
+

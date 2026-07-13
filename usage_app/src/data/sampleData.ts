@@ -3,7 +3,7 @@ import {
   type ItemType,
   type Report,
   type UsagePoint,
-  WORKSPACE_NAME,
+  WORKSPACES,
 } from './types';
 
 // ---------------------------------------------------------------------------
@@ -54,6 +54,19 @@ interface DomainConfig {
   tags: string[];
   variants: string[];
 }
+
+// Each department's primary Fabric workspace. ~1 in 7 reports is placed in the
+// shared workspace instead, mirroring cross-workspace reuse and duplication.
+const DEPARTMENT_WORKSPACE: Record<Department, string> = {
+  Finance: 'Finance Analytics',
+  Sales: 'Sales Insights',
+  Marketing: 'Marketing Hub',
+  Operations: 'Operations Reporting',
+  HR: 'People & HR',
+  'Supply Chain': 'Supply Chain Ops',
+  Executive: 'Executive BI',
+};
+const SHARED_WORKSPACE = WORKSPACES[WORKSPACES.length - 1]; // 'Shared Datasets'
 
 const OWNERS = [
   ['Priya Natarajan', 'priya.n'],
@@ -219,7 +232,10 @@ function generate(): Report[] {
       reports.push({
         id: `RPT-${String(counter).padStart(4, '0')}`,
         name: `${cfg.domain} ${variant}`,
-        workspace: WORKSPACE_NAME,
+        workspace:
+          rand() < 0.14
+            ? SHARED_WORKSPACE
+            : DEPARTMENT_WORKSPACE[cfg.department],
         type,
         department: cfg.department,
         domain: cfg.domain,

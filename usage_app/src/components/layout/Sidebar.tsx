@@ -22,7 +22,7 @@ export function Sidebar() {
             Report Optimizer
           </p>
           <p className="text-[11px] leading-tight text-gray-400">
-            {WORKSPACE_NAME} workspace
+            {WORKSPACE_NAME} tenant · all workspaces
           </p>
         </div>
       </div>

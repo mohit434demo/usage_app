@@ -51,7 +51,8 @@ export function OverviewPage() {
       <div>
         <h1 className="text-2xl font-semibold text-gray-900">Estate Overview</h1>
         <p className="mt-1 text-sm text-gray-500">
-          Health snapshot of the {WORKSPACE_NAME} workspace · {timeWindow}-day window
+          Health snapshot across the {WORKSPACE_NAME} tenant · all workspaces ·{' '}
+          {timeWindow}-day window
         </p>
       </div>
 

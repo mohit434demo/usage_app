@@ -33,3 +33,8 @@ coverage/
 Thumbs.db
 *.suo
 *.sw?
+
+# Real tenant data pulled from the live Power BI estate (report names, owner
+# emails, dataset names). Regenerate locally with scripts/ingest-fabric.mjs.
+**/scripts/real-estate.json
+**/scripts/estate.json

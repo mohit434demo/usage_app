@@ -1,7 +1,30 @@
 // Domain types for the Report Optimizer app.
-// All data is sample data scoped to a single demo Fabric workspace.
+// The estate spans every workspace in the Fabric tenant.
 
-export const WORKSPACE_NAME = 'Demo';
+/** Label for the Fabric environment/tenant shown in the UI chrome. */
+export const TENANT_NAME = 'Contoso';
+
+/**
+ * Back-compat alias. Some UI chrome still imports `WORKSPACE_NAME`; it now
+ * refers to the whole Fabric tenant rather than a single workspace.
+ */
+export const WORKSPACE_NAME = TENANT_NAME;
+
+/**
+ * Workspaces that make up the tenant estate. Reports are distributed across
+ * these so inventory, usage, and governance are tenant-wide (not scoped to a
+ * single workspace).
+ */
+export const WORKSPACES = [
+  'Finance Analytics',
+  'Sales Insights',
+  'Marketing Hub',
+  'Operations Reporting',
+  'People & HR',
+  'Supply Chain Ops',
+  'Executive BI',
+  'Shared Datasets',
+] as const;
 
 export type ReportStatus = 'Active' | 'Low Usage' | 'Inactive';
 
@@ -27,7 +50,7 @@ export interface UsagePoint {
 export interface Report {
   id: string;
   name: string;
-  workspace: typeof WORKSPACE_NAME;
+  workspace: string;
   type: ItemType;
   department: Department;
   domain: string;
