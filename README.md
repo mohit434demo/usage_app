@@ -9,6 +9,8 @@ instead of rebuilding.
 
 > The full product specification is in **[usage_spec.md](usage_spec.md)**.
 > The app itself lives in **[`usage_app/`](usage_app/)**.
+> Day-2 admin tasks (enabling dataset metadata, usage lag, refresh, automation)
+> are in **[OPERATIONS.md](OPERATIONS.md)**.
 
 ---
 
