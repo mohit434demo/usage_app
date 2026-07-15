@@ -142,7 +142,7 @@ export function HBarChart({
               }}
             />
           </div>
-          <span className="w-16 shrink-0 text-right text-xs font-medium tabular-nums text-gray-700">
+          <span className="w-20 shrink-0 text-right text-xs font-medium tabular-nums text-gray-700">
             {valueFormatter(d.value)}
           </span>
         </div>

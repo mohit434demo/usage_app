@@ -22,7 +22,7 @@ and the usage measures:
 | Screen | Purpose |
 | --- | --- |
 | **Overview** | Estate health snapshot — Total Reports, % Inactive, Duplication Ratio, Active, Trending Up, Flagged. Active/Low‑Usage/Inactive split; most‑ and least‑used. |
-| **Usage Explorer** | Per‑report views, access frequency, active/inactive status, and usage trend over time, with department + time‑window (30/60/90‑day) filters. |
+| **Usage Explorer** | Per‑report views, access frequency, and active/inactive status, plus a **usage‑by‑workspace ranking** (bar chart showing each workspace's views and share of total), with **workspace**, department, and time‑window (30/60/90‑day) filters. |
 | **Inactive Reports** | Auto‑classify Active / Low Usage / Inactive by a configurable threshold; bulk **flag for review** or **mark for deletion**. |
 | **Report Catalog** | Searchable index of every report/dashboard and its dataset, columns, measures, owner, and domain tags. |
 | **Duplication Insights** | Overlap by shared columns & measures, % similarity, closest matches, and reuse/extend recommendations. |
