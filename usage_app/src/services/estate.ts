@@ -2,7 +2,7 @@ import { buildAccessEstate } from '@/data/accessSampleData';
 import { CONNECTIONS } from '@/data/connections';
 import { REPORTS } from '@/data/sampleData';
 import {
-  type AccessGrant,
+  type Comment,
   type Connection,
   type GovernanceState,
   type Principal,
@@ -157,56 +157,83 @@ export async function loadGovernance(): Promise<Map<string, GovernanceState>> {
 }
 
 // ---------------------------------------------------------------------------
-// Access — principals and effective grants that power the Access matrix.
+// Comments — team-wide, append-only discussion threads keyed by report.
 // ---------------------------------------------------------------------------
-const PRINCIPAL_FIELDS = [
+const COMMENT_FIELDS = [
   'id',
-  'principalId',
-  'displayName',
-  'kind',
-  'email',
-  'external',
-] as const;
-
-const GRANT_FIELDS = [
-  'id',
-  'workspace',
   'reportId',
-  'principalRef',
-  'accessLevel',
-  'source',
-  'roleName',
+  'body',
+  'authorName',
+  'authorEmail',
+  'createdAt',
 ] as const;
 
-export async function loadPrincipals(): Promise<Principal[]> {
-  const client = getRayfinClient();
-  const rows = (await client.data.Principal.select([
-    ...PRINCIPAL_FIELDS,
-  ]).execute()) as unknown as Array<Record<string, unknown>>;
-  return rows.map((row) => ({
-    id: String(row.id),
-    principalId: String(row.principalId),
-    displayName: String(row.displayName),
-    kind: row.kind as Principal['kind'],
-    email: String(row.email ?? ''),
-    external: Boolean(row.external),
-  }));
+function toIsoDateTime(value: unknown): string {
+  const d = value instanceof Date ? value : new Date(String(value));
+  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
 }
 
-export async function loadAccessGrants(): Promise<AccessGrant[]> {
-  const client = getRayfinClient();
-  const rows = (await client.data.AccessGrant.select([
-    ...GRANT_FIELDS,
-  ]).execute()) as unknown as Array<Record<string, unknown>>;
-  return rows.map((row) => ({
+function rowToComment(row: Record<string, unknown>): Comment {
+  return {
     id: String(row.id),
-    workspace: String(row.workspace),
-    reportId: String(row.reportId ?? ''),
-    principalRef: String(row.principalRef),
-    accessLevel: row.accessLevel as AccessGrant['accessLevel'],
-    source: row.source as AccessGrant['source'],
-    roleName: String(row.roleName ?? ''),
-  }));
+    reportId: String(row.reportId),
+    body: String(row.body),
+    authorName: String(row.authorName),
+    authorEmail: String(row.authorEmail),
+    createdAt: toIsoDateTime(row.createdAt),
+  };
+}
+
+/** Load every comment, oldest first, grouped by `reportId`. */
+export async function loadComments(): Promise<Map<string, Comment[]>> {
+  const client = getRayfinClient();
+  const rows = (await client.data.Comment.select([
+    ...COMMENT_FIELDS,
+  ]).execute()) as unknown as Array<Record<string, unknown>>;
+  const map = new Map<string, Comment[]>();
+  for (const row of rows) {
+    const comment = rowToComment(row);
+    const list = map.get(comment.reportId);
+    if (list) list.push(comment);
+    else map.set(comment.reportId, [comment]);
+  }
+  for (const list of map.values()) {
+    list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  return map;
+}
+
+/** Post a new comment on a report and return the persisted row. */
+export async function addComment(
+  reportId: string,
+  body: string,
+  author: { name: string; email: string }
+): Promise<Comment> {
+  const client = getRayfinClient();
+  const createdAt = new Date();
+  const created = (await client.data.Comment.create({
+    reportId,
+    body,
+    authorName: author.name,
+    authorEmail: author.email,
+    createdAt,
+  })) as unknown as Record<string, unknown>;
+  // The backend echoes the row (with its generated id); fall back to local
+  // values if a minimal ack is returned.
+  return rowToComment({
+    id: created.id ?? crypto.randomUUID(),
+    reportId,
+    body,
+    authorName: author.name,
+    authorEmail: author.email,
+    createdAt,
+  });
+}
+
+/** Delete a comment by id. */
+export async function deleteComment(id: string): Promise<void> {
+  const client = getRayfinClient();
+  await client.data.Comment.delete({ id });
 }
 
 // ---------------------------------------------------------------------------
