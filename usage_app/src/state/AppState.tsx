@@ -10,16 +10,20 @@ import {
 
 import { DEFAULT_INACTIVITY_DAYS } from '@/data/analytics';
 import {
+  type AccessGrant,
   type Connection,
   type Department,
   type GovernanceState,
+  type Principal,
   type Report,
 } from '@/data/types';
 import { useAuth } from '@/hooks/AuthContext';
 import {
   applyGovernance,
+  loadAccessGrants,
   loadConnections,
   loadGovernance,
+  loadPrincipals,
   loadReports,
   seedEstateIfEmpty,
 } from '@/services/estate';
@@ -62,6 +66,10 @@ interface AppStateValue {
   flagged: Set<string>;
   markedForDeletion: Set<string>;
   setGovernance: (ids: string[], state: GovernanceState) => void;
+  /** Security principals with access to the estate. */
+  principals: Principal[];
+  /** Effective access grants (workspace-level and per-report). */
+  accessGrants: AccessGrant[];
   departments: (Department | 'All')[];
 }
 
@@ -88,6 +96,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [markedForDeletion, setMarkedForDeletion] = useState<Set<string>>(
     new Set()
   );
+  const [principals, setPrincipals] = useState<Principal[]>([]);
+  const [accessGrants, setAccessGrants] = useState<AccessGrant[]>([]);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
@@ -110,10 +120,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           if (cancelled) return;
         }
 
-        const [loadedConnections, governance] = await Promise.all([
-          loadConnections(),
-          loadGovernance(),
-        ]);
+        const [loadedConnections, governance, loadedPrincipals, loadedGrants] =
+          await Promise.all([
+            loadConnections(),
+            loadGovernance(),
+            loadPrincipals(),
+            loadAccessGrants(),
+          ]);
         if (cancelled) return;
 
         setReports(reportList);
@@ -121,6 +134,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         const sets = governanceToSets(governance);
         setFlagged(sets.flagged);
         setMarkedForDeletion(sets.markedForDeletion);
+        setPrincipals(loadedPrincipals);
+        setAccessGrants(loadedGrants);
         setStatus('ready');
       } catch (err) {
         if (cancelled) return;
@@ -212,6 +227,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     flagged,
     markedForDeletion,
     setGovernance,
+    principals,
+    accessGrants,
     departments,
   };
 

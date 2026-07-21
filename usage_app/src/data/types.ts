@@ -41,6 +41,52 @@ export type ItemType = 'Report' | 'Dashboard';
 
 export type GovernanceState = 'none' | 'flagged' | 'marked-for-deletion';
 
+/** Kind of a security principal that can be granted access. */
+export type PrincipalKind = 'user' | 'group' | 'servicePrincipal' | 'guest';
+
+/** Level of access a grant confers. */
+export type AccessLevel = 'owner' | 'edit' | 'view';
+
+/** Where a grant originates — used to explain "how they got it". */
+export type AccessSource =
+  | 'workspaceRole'
+  | 'directShare'
+  | 'group'
+  | 'orgLink'
+  | 'itemOwner';
+
+/** A user, group, service principal, or guest with access to the estate. */
+export interface Principal {
+  id: string;
+  principalId: string;
+  displayName: string;
+  kind: PrincipalKind;
+  email: string;
+  external: boolean;
+}
+
+/**
+ * Effective access for a principal, either at the workspace level
+ * (`reportId` empty) or scoped to a single report.
+ */
+export interface AccessGrant {
+  id: string;
+  workspace: string;
+  /** Empty string = workspace-level grant. */
+  reportId: string;
+  principalRef: string;
+  accessLevel: AccessLevel;
+  source: AccessSource;
+  roleName: string;
+}
+
+/** A risk the access analysis surfaces on a principal. */
+export type AccessRisk =
+  | 'externalGuest'
+  | 'servicePrincipal'
+  | 'itemOnlyShare'
+  | 'broadOwner';
+
 export interface UsagePoint {
   /** ISO date (start of the week bucket). */
   date: string;

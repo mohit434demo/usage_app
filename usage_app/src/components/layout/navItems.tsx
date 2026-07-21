@@ -50,6 +50,11 @@ const I = {
       <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6.5l4-4a3.5 3.5 0 014.95 4.95l-4 4M10.5 17.5l-4 4a3.5 3.5 0 01-4.95-4.95l4-4M8.5 15.5l7-7" />
     </svg>
   ),
+  access: ({ className }: { className?: string }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z M9.5 12l1.75 1.75L15 10" />
+    </svg>
+  ),
 };
 
 export const NAV_ITEMS: NavItem[] = [
@@ -87,6 +92,13 @@ export const NAV_ITEMS: NavItem[] = [
     description: 'Overlap & consolidation',
     roles: ['Admin', 'Developer', 'Viewer'],
     icon: I.duplication,
+  },
+  {
+    id: 'access',
+    label: 'Access',
+    description: 'Who can reach what · risk',
+    roles: ['Admin', 'Developer'],
+    icon: I.access,
   },
   {
     id: 'connections',

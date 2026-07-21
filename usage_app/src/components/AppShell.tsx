@@ -2,6 +2,7 @@ import { Sidebar } from './layout/Sidebar';
 import { TopBar } from './layout/TopBar';
 import { useNav } from './layout/NavContext';
 import { AskPage } from '@/pages/AskPage';
+import { AccessPage } from '@/pages/AccessPage';
 import { CatalogPage } from '@/pages/CatalogPage';
 import { ConnectionsPage } from '@/pages/ConnectionsPage';
 import { DuplicationPage } from '@/pages/DuplicationPage';
@@ -80,6 +81,9 @@ export function AppShell() {
         return <CatalogPage />;
       case 'duplication':
         return <DuplicationPage />;
+      case 'access':
+        // Access review is Admin/Developer only (matches nav item roles).
+        return role === 'Viewer' ? <OverviewPage /> : <AccessPage />;
       case 'connections':
         return role === 'Viewer' ? <OverviewPage /> : <ConnectionsPage />;
       case 'request':

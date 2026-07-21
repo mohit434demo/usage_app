@@ -1,8 +1,11 @@
+import { buildAccessEstate } from '@/data/accessSampleData';
 import { CONNECTIONS } from '@/data/connections';
 import { REPORTS } from '@/data/sampleData';
 import {
+  type AccessGrant,
   type Connection,
   type GovernanceState,
+  type Principal,
   type Report,
   type UsagePoint,
 } from '@/data/types';
@@ -154,6 +157,59 @@ export async function loadGovernance(): Promise<Map<string, GovernanceState>> {
 }
 
 // ---------------------------------------------------------------------------
+// Access — principals and effective grants that power the Access matrix.
+// ---------------------------------------------------------------------------
+const PRINCIPAL_FIELDS = [
+  'id',
+  'principalId',
+  'displayName',
+  'kind',
+  'email',
+  'external',
+] as const;
+
+const GRANT_FIELDS = [
+  'id',
+  'workspace',
+  'reportId',
+  'principalRef',
+  'accessLevel',
+  'source',
+  'roleName',
+] as const;
+
+export async function loadPrincipals(): Promise<Principal[]> {
+  const client = getRayfinClient();
+  const rows = (await client.data.Principal.select([
+    ...PRINCIPAL_FIELDS,
+  ]).execute()) as unknown as Array<Record<string, unknown>>;
+  return rows.map((row) => ({
+    id: String(row.id),
+    principalId: String(row.principalId),
+    displayName: String(row.displayName),
+    kind: row.kind as Principal['kind'],
+    email: String(row.email ?? ''),
+    external: Boolean(row.external),
+  }));
+}
+
+export async function loadAccessGrants(): Promise<AccessGrant[]> {
+  const client = getRayfinClient();
+  const rows = (await client.data.AccessGrant.select([
+    ...GRANT_FIELDS,
+  ]).execute()) as unknown as Array<Record<string, unknown>>;
+  return rows.map((row) => ({
+    id: String(row.id),
+    workspace: String(row.workspace),
+    reportId: String(row.reportId ?? ''),
+    principalRef: String(row.principalRef),
+    accessLevel: row.accessLevel as AccessGrant['accessLevel'],
+    source: row.source as AccessGrant['source'],
+    roleName: String(row.roleName ?? ''),
+  }));
+}
+
+// ---------------------------------------------------------------------------
 // First-run seeding — populate the backend from the bundled estate generator.
 // Runs once, guarded by "reports table is empty". Uses the authenticated
 // session, so it works both locally (mock session) and in the Fabric portal.
@@ -198,6 +254,30 @@ async function doSeed(): Promise<boolean> {
       totalViews: r.totalViews,
       accessFrequency: r.accessFrequency,
       trend: JSON.stringify(r.trend),
+    });
+  });
+
+  // Access estate — principals and their effective grants. Only seeded from the
+  // bundled sample generator when running against an empty backend; in a real
+  // tenant these come from the admin-scanner ingest instead.
+  const { principals, grants } = buildAccessEstate();
+  await mapPool(principals, 8, async (p) => {
+    await client.data.Principal.create({
+      principalId: p.principalId,
+      displayName: p.displayName,
+      kind: p.kind,
+      email: p.email,
+      external: p.external,
+    });
+  });
+  await mapPool(grants, 8, async (g) => {
+    await client.data.AccessGrant.create({
+      workspace: g.workspace,
+      reportId: g.reportId,
+      principalRef: g.principalRef,
+      accessLevel: g.accessLevel,
+      source: g.source,
+      roleName: g.roleName,
     });
   });
 
