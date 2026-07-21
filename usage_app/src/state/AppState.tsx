@@ -10,6 +10,7 @@ import {
 
 import { DEFAULT_INACTIVITY_DAYS } from '@/data/analytics';
 import {
+  type Comment,
   type Connection,
   type Department,
   type GovernanceState,
@@ -17,7 +18,10 @@ import {
 } from '@/data/types';
 import { useAuth } from '@/hooks/AuthContext';
 import {
+  addComment,
   applyGovernance,
+  deleteComment,
+  loadComments,
   loadConnections,
   loadGovernance,
   loadReports,
@@ -62,6 +66,12 @@ interface AppStateValue {
   flagged: Set<string>;
   markedForDeletion: Set<string>;
   setGovernance: (ids: string[], state: GovernanceState) => void;
+  /** Comments on a report, oldest first. */
+  commentsOf: (reportId: string) => Comment[];
+  /** Total comment count for a report. */
+  commentCountOf: (reportId: string) => number;
+  postComment: (reportId: string, body: string) => Promise<void>;
+  removeComment: (reportId: string, commentId: string) => Promise<void>;
   departments: (Department | 'All')[];
 }
 
@@ -88,6 +98,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [markedForDeletion, setMarkedForDeletion] = useState<Set<string>>(
     new Set()
   );
+  const [comments, setComments] = useState<Map<string, Comment[]>>(new Map());
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
@@ -110,10 +121,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           if (cancelled) return;
         }
 
-        const [loadedConnections, governance] = await Promise.all([
-          loadConnections(),
-          loadGovernance(),
-        ]);
+        const [loadedConnections, governance, loadedComments] =
+          await Promise.all([
+            loadConnections(),
+            loadGovernance(),
+            loadComments(),
+          ]);
         if (cancelled) return;
 
         setReports(reportList);
@@ -121,6 +134,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         const sets = governanceToSets(governance);
         setFlagged(sets.flagged);
         setMarkedForDeletion(sets.markedForDeletion);
+        setComments(loadedComments);
         setStatus('ready');
       } catch (err) {
         if (cancelled) return;
@@ -179,6 +193,49 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [flagged, markedForDeletion]
   );
 
+  const commentsOf = useCallback(
+    (reportId: string): Comment[] => comments.get(reportId) ?? [],
+    [comments]
+  );
+
+  const commentCountOf = useCallback(
+    (reportId: string): number => comments.get(reportId)?.length ?? 0,
+    [comments]
+  );
+
+  const postComment = useCallback(
+    async (reportId: string, body: string) => {
+      const trimmed = body.trim();
+      if (!trimmed) return;
+      const created = await addComment(reportId, trimmed, {
+        name: user?.name ?? updatedBy,
+        email: user?.email ?? updatedBy,
+      });
+      setComments((prev) => {
+        const next = new Map(prev);
+        next.set(reportId, [...(next.get(reportId) ?? []), created]);
+        return next;
+      });
+    },
+    [updatedBy, user?.email, user?.name]
+  );
+
+  const removeComment = useCallback(
+    async (reportId: string, commentId: string) => {
+      await deleteComment(commentId);
+      setComments((prev) => {
+        const next = new Map(prev);
+        const list = (next.get(reportId) ?? []).filter(
+          (c) => c.id !== commentId
+        );
+        if (list.length) next.set(reportId, list);
+        else next.delete(reportId);
+        return next;
+      });
+    },
+    []
+  );
+
   const filteredReports = useMemo(
     () =>
       department === 'All'
@@ -212,6 +269,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     flagged,
     markedForDeletion,
     setGovernance,
+    commentsOf,
+    commentCountOf,
+    postComment,
+    removeComment,
     departments,
   };
 

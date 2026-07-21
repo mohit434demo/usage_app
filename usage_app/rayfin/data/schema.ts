@@ -1,3 +1,4 @@
+import type { Comment } from './Comment.js';
 import type { Connection } from './Connection.js';
 import type { GovernanceAction } from './GovernanceAction.js';
 import type { Report } from './Report.js';
@@ -10,4 +11,5 @@ export type AppSchema = {
   Report: Report;
   Connection: Connection;
   GovernanceAction: GovernanceAction;
+  Comment: Comment;
 };

@@ -1,6 +1,7 @@
 import { CONNECTIONS } from '@/data/connections';
 import { REPORTS } from '@/data/sampleData';
 import {
+  type Comment,
   type Connection,
   type GovernanceState,
   type Report,
@@ -151,6 +152,86 @@ export async function loadGovernance(): Promise<Map<string, GovernanceState>> {
   const map = new Map<string, GovernanceState>();
   for (const row of rows) map.set(row.reportId, row.state);
   return map;
+}
+
+// ---------------------------------------------------------------------------
+// Comments — team-wide, append-only discussion threads keyed by report.
+// ---------------------------------------------------------------------------
+const COMMENT_FIELDS = [
+  'id',
+  'reportId',
+  'body',
+  'authorName',
+  'authorEmail',
+  'createdAt',
+] as const;
+
+function toIsoDateTime(value: unknown): string {
+  const d = value instanceof Date ? value : new Date(String(value));
+  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+}
+
+function rowToComment(row: Record<string, unknown>): Comment {
+  return {
+    id: String(row.id),
+    reportId: String(row.reportId),
+    body: String(row.body),
+    authorName: String(row.authorName),
+    authorEmail: String(row.authorEmail),
+    createdAt: toIsoDateTime(row.createdAt),
+  };
+}
+
+/** Load every comment, oldest first, grouped by `reportId`. */
+export async function loadComments(): Promise<Map<string, Comment[]>> {
+  const client = getRayfinClient();
+  const rows = (await client.data.Comment.select([
+    ...COMMENT_FIELDS,
+  ]).execute()) as unknown as Array<Record<string, unknown>>;
+  const map = new Map<string, Comment[]>();
+  for (const row of rows) {
+    const comment = rowToComment(row);
+    const list = map.get(comment.reportId);
+    if (list) list.push(comment);
+    else map.set(comment.reportId, [comment]);
+  }
+  for (const list of map.values()) {
+    list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  return map;
+}
+
+/** Post a new comment on a report and return the persisted row. */
+export async function addComment(
+  reportId: string,
+  body: string,
+  author: { name: string; email: string }
+): Promise<Comment> {
+  const client = getRayfinClient();
+  const createdAt = new Date();
+  const created = (await client.data.Comment.create({
+    reportId,
+    body,
+    authorName: author.name,
+    authorEmail: author.email,
+    createdAt,
+  })) as unknown as Record<string, unknown>;
+  // The backend echoes the row (with its generated id); fall back to local
+  // values if a minimal ack is returned.
+  return rowToComment({
+    id: created.id ?? crypto.randomUUID(),
+    reportId,
+    body,
+    authorName: author.name,
+    authorEmail: author.email,
+    createdAt,
+  });
+}
+
+/** Delete a comment by id. */
+export async function deleteComment(id: string): Promise<void> {
+  const client = getRayfinClient();
+  await client.data.Comment.delete({ id });
 }
 
 // ---------------------------------------------------------------------------

@@ -41,6 +41,17 @@ export type ItemType = 'Report' | 'Dashboard';
 
 export type GovernanceState = 'none' | 'flagged' | 'marked-for-deletion';
 
+/** A single team comment on a report — the collaborative governance layer. */
+export interface Comment {
+  id: string;
+  reportId: string;
+  body: string;
+  authorName: string;
+  authorEmail: string;
+  /** ISO datetime string. */
+  createdAt: string;
+}
+
 export interface UsagePoint {
   /** ISO date (start of the week bucket). */
   date: string;
