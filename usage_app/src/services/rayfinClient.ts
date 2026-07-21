@@ -37,6 +37,21 @@ export function getRayfinClient(): RayfinClient<AppSchema> {
   return client;
 }
 
+/**
+ * Inject a client instance directly, bypassing {@link initRayfinClient}.
+ *
+ * Used only by the offline preview harness (`src/preview/`) to run the whole
+ * app against an in-memory mock backend with no Fabric/DAB dependency. Never
+ * called in normal app startup.
+ */
+export function __setRayfinClientForPreview(
+  mock: RayfinClient<AppSchema>,
+  local = true
+): void {
+  client = mock;
+  localDev = local;
+}
+
 /** True when the app was bootstrapped against a localhost backend. */
 export function isLocalBackend(): boolean {
   return localDev;

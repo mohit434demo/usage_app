@@ -1,4 +1,5 @@
 import { useNav } from '@/components/layout/NavContext';
+import { CommentThread } from '@/components/CommentThread';
 import { LineChart } from '@/components/ui/charts';
 import { Button, Pill, StatusBadge } from '@/components/ui/primitives';
 import {
@@ -114,6 +115,10 @@ export function ReportDetailDrawer({
               </button>
             </div>
           )}
+
+          <div className="border-t border-gray-200 pt-5">
+            <CommentThread reportId={report.id} />
+          </div>
         </div>
 
         <div className="mt-auto flex items-center gap-2 border-t border-gray-200 px-6 py-4">
